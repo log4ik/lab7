@@ -1,0 +1,22 @@
+host=203.0.113.2
+pytest --version
+tshark -r data/local.pcap -Y arp -T fields -e _ws.col.Info
+tshark -r data/local.pcap -Y icmp -T fields -e ip.src -e icmp.type
+ssh -n -i .keys/client -o UserKnownHostsFile=.keys/hosts $host iperf3 -s -p 5077 > server.log &
+iperf3 -c $host -p 5077 -P 2 -b 13M -t 3 > data/tcp.log
+grep SUM data/tcp.log
+iperf3 -c $host -p 5077 -P 2 -b 13M -t 3 -u > data/udp.log
+grep SUM data/udp.log
+python3 probe.py $host tcp 15
+python3 probe.py $host tcp 6
+echo $?
+kill -INT 5188
+wait
+pytest -vs --tb=short
+FLOW=9 pytest -qs -k udp --tb=no --no-summary
+PORT=5078 pytest -qs -k tcp --tb=no --no-summary
+python3 compare.py
+sed -n '8,23p' probe.py
+cat aggregate.py
+sed -n '7,27p' conftest.py
+tail -n 6 conftest.py; cat test_pair.py
